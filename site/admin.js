@@ -59,6 +59,11 @@
     return button;
   }
 
+  function displayNameFromFilename(value) {
+    const basename = String(value || "").split(/[\\/]/).pop().replace(/\.[^.]+$/, "");
+    return basename.replace(/_/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
+  }
+
   function renderList() {
     const list = $("admin-list");
     const items = archive.arrange(logos, $("admin-query").value);
@@ -104,6 +109,8 @@
     logos = next;
     const added = new Set(logos.map(item => item.id));
     $("import").hidden = $("starter-note").hidden = !starterLogos.some(item => !added.has(item.id));
+    $("repair-names").hidden = !logos.some(item => /^\d+$/.test(String(item.name || "").trim()) &&
+      displayNameFromFilename(item.original_name) && !/^\d+$/.test(displayNameFromFilename(item.original_name)));
     renderList();
   }
 
@@ -161,6 +168,30 @@
   });
   $("cancel").addEventListener("click", () => { updateEditor(); $("form-title").focus(); });
   $("admin-query").addEventListener("input", renderList);
+
+  $("repair-names").addEventListener("click", () => {
+    const candidates = logos.map(item => ({
+      item,
+      name: displayNameFromFilename(item.original_name),
+    })).filter(({ item, name }) =>
+      /^\d+$/.test(String(item.name || "").trim()) && name && !/^\d+$/.test(name)
+    );
+    if (!candidates.length) {
+      showStatus("No numbered titles with descriptive filenames were found.", true);
+      return;
+    }
+    if (!window.confirm("Replace " + candidates.length + " number-only title" +
+        (candidates.length === 1 ? "" : "s") + " with names from the uploaded filenames?")) return;
+    void mutate(async () => {
+      for (const { item, name } of candidates) {
+        const data = Object.fromEntries(fields.map(field => [field, item[field] || ""]));
+        data.name = name;
+        await archive.save(data, null, item);
+      }
+      return "Updated " + candidates.length + (candidates.length === 1 ?
+        " title from its uploaded filename." : " titles from their uploaded filenames.");
+    });
+  });
 
   editor.addEventListener("submit", event => {
     event.preventDefault();
@@ -259,7 +290,7 @@
         const entry = bulkQueue[i];
         if (entry.done) continue;
         report.textContent = "Uploading " + (i + 1) + " of " + bulkQueue.length + " — " + entry.file.name;
-        const name = entry.file.name.replace(/\.[^.]+$/, "").replace(/_/g, " ").trim().slice(0, 100) || "Untitled logo";
+        const name = displayNameFromFilename(entry.file.name) || "Untitled logo";
         const data = { name, sort_name: "", variant: "", credit: $("bulk-credit").value.trim(), credit_url: "", notes: "" };
         entry.image ||= await archive.prepareImage(entry.file);
         await archive.save(data, entry.image, null, entry.id);
