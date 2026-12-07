@@ -7,6 +7,9 @@
   const editor = $("editor");
   const file = $("file");
   const preview = $("file-preview");
+  const bulkReview = $("bulk-review");
+  const renameForm = $("rename-form");
+  const renameList = $("rename-list");
   const status = $("admin-status");
   const confirm = $("confirm");
   const fields = ["name", "sort_name", "variant", "credit", "credit_url", "notes"];
@@ -99,6 +102,62 @@
           confirm.showModal();
         }));
       list.append(row);
+    }
+  }
+
+  function renderBulkReview() {
+    const list = $("bulk-review-list");
+    list.replaceChildren();
+    for (const entry of bulkQueue) {
+      const row = document.createElement("div");
+      row.className = "bulk-review-row";
+      const image = new Image();
+      image.src = entry.previewUrl;
+      image.alt = entry.file.name;
+      image.loading = "lazy";
+      const fieldsBox = document.createElement("div");
+      const filename = document.createElement("small");
+      filename.textContent = entry.file.name;
+      const label = document.createElement("label");
+      label.className = "bulk-review-label";
+      label.textContent = "Display name";
+      const input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 100;
+      input.required = true;
+      input.value = entry.name;
+      input.addEventListener("input", () => { entry.name = input.value; });
+      label.append(input);
+      fieldsBox.append(filename, label);
+      row.append(image, fieldsBox);
+      list.append(row);
+    }
+    bulkReview.hidden = !bulkQueue.length;
+  }
+
+  function renderRenameList() {
+    renameList.replaceChildren();
+    for (const item of logos) {
+      const row = document.createElement("div");
+      row.className = "bulk-review-row";
+      const image = new Image();
+      image.src = archive.imageUrl(item, true);
+      image.alt = item.name + " logo";
+      image.loading = "lazy";
+      const fieldsBox = document.createElement("div");
+      const label = document.createElement("label");
+      label.className = "bulk-review-label";
+      label.textContent = item.name;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 100;
+      input.required = true;
+      input.value = item.name;
+      input.dataset.id = item.id;
+      label.append(input);
+      fieldsBox.append(label);
+      row.append(image, fieldsBox);
+      renameList.append(row);
     }
   }
 
@@ -274,13 +333,30 @@
 
 
   $("bulk-files").addEventListener("change", () => {
-    bulkQueue = Array.from($("bulk-files").files, file => ({ file, id: crypto.randomUUID(), done: false }));
-    $("bulk-status").textContent = bulkQueue.length + " logos selected.";
+    for (const entry of bulkQueue) URL.revokeObjectURL(entry.previewUrl);
+    bulkQueue = Array.from($("bulk-files").files, file => ({
+      file,
+      id: crypto.randomUUID(),
+      done: false,
+      name: displayNameFromFilename(file.name),
+      previewUrl: URL.createObjectURL(file),
+    }));
+    $("bulk-status").textContent = bulkQueue.length ?
+      bulkQueue.length + " logos selected. Check the displayed names before uploading." : "";
     $("bulk-submit").textContent = "Upload selected logos";
+    renderBulkReview();
   });
   $("bulk-form").addEventListener("submit", async event => {
     event.preventDefault();
     if (bulkRunning) return;
+    if (!bulkQueue.length) {
+      $("bulk-status").textContent = "Choose one or more logo images first.";
+      return;
+    }
+    if (bulkQueue.some(entry => !entry.name.trim())) {
+      $("bulk-status").textContent = "Enter a display name for every image before uploading.";
+      return;
+    }
     bulkRunning = true;
     dashboard.inert = true;
     $("sign-out").disabled = true;
@@ -289,18 +365,19 @@
       for (let i = 0; i < bulkQueue.length; i++) {
         const entry = bulkQueue[i];
         if (entry.done) continue;
-        report.textContent = "Uploading " + (i + 1) + " of " + bulkQueue.length + " — " + entry.file.name;
-        const name = displayNameFromFilename(entry.file.name) || "Untitled logo";
-        const data = { name, sort_name: "", variant: "", credit: $("bulk-credit").value.trim(), credit_url: "", notes: "" };
+        report.textContent = "Uploading " + (i + 1) + " of " + bulkQueue.length + " — " + entry.name.trim();
+        const data = { name: entry.name.trim().slice(0, 100), sort_name: "", variant: "", credit: $("bulk-credit").value.trim(), credit_url: "", notes: "" };
         entry.image ||= await archive.prepareImage(entry.file);
         await archive.save(data, entry.image, null, entry.id);
         entry.done = true;
         entry.image = null;
       }
       report.textContent = "Published " + bulkQueue.length + " logos.";
+      for (const entry of bulkQueue) URL.revokeObjectURL(entry.previewUrl);
       bulkQueue = [];
       $("bulk-form").reset();
       $("bulk-submit").textContent = "Upload selected logos";
+      renderBulkReview();
       await loadLogos();
     } catch (error) {
       const published = bulkQueue.filter(entry => entry.done).length;
@@ -312,6 +389,42 @@
       dashboard.inert = false;
       $("sign-out").disabled = false;
     }
+  });
+
+  $("toggle-rename").addEventListener("click", () => {
+    renameForm.hidden = !renameForm.hidden;
+    $("toggle-rename").textContent = renameForm.hidden ? "Rename multiple logos" : "Hide title editor";
+    if (!renameForm.hidden) renderRenameList();
+  });
+  $("cancel-renames").addEventListener("click", () => {
+    renameForm.hidden = true;
+    $("toggle-rename").textContent = "Rename multiple logos";
+  });
+  renameForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const entered = new Map(Array.from(renameList.querySelectorAll("input[data-id]"), input => [input.dataset.id, input.value.trim()]));
+    if (Array.from(entered.values()).some(name => !name)) {
+      showStatus("Every logo needs a display name.", true);
+      return;
+    }
+    const changes = logos.filter(item => entered.get(item.id) !== item.name)
+      .map(item => ({ item, name: entered.get(item.id) }));
+    if (!changes.length) {
+      showStatus("No title changes to save.");
+      renameForm.hidden = true;
+      $("toggle-rename").textContent = "Rename multiple logos";
+      return;
+    }
+    void mutate(async () => {
+      for (const { item, name } of changes) {
+        const data = Object.fromEntries(fields.map(field => [field, item[field] || ""]));
+        data.name = name.slice(0, 100);
+        await archive.save(data, null, item);
+      }
+      renameForm.hidden = true;
+      $("toggle-rename").textContent = "Rename multiple logos";
+      return "Saved " + changes.length + (changes.length === 1 ? " title." : " titles.");
+    });
   });
 
   $("sign-out").addEventListener("click", async () => {

@@ -27,6 +27,10 @@
         <h2>Upload a batch</h2>
         <p>Select several logos. Display names come from the filenames. You can edit each logo after uploading.</p>
         <label>Logo images<input id="bulk-files" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif,image/avif" required></label>
+        <div class="bulk-review" id="bulk-review" hidden>
+          <p class="feedback">Check the name under each preview. You can correct names before uploading.</p>
+          <div id="bulk-review-list"></div>
+        </div>
         <label>Credit for this batch <span class="optional">(optional)</span><input id="bulk-credit" maxlength="150" placeholder="Artist or source"></label>
         <button class="button primary" id="bulk-submit">Upload selected logos</button>
         <p id="bulk-status" role="status" aria-live="polite"></p>
@@ -46,6 +50,12 @@
         <h2>Published logos</h2>
         <p>If a title is just a number, restore it from the uploaded filename.</p>
         <button class="button" type="button" id="repair-names" hidden>Fix numbered titles</button>
+        <button class="button" type="button" id="toggle-rename">Rename multiple logos</button>
+        <form id="rename-form" class="rename-form" hidden>
+          <p>Change several display names in one pass. Use the thumbnails to match each logo to its title.</p>
+          <div id="rename-list"></div>
+          <div class="actions"><button class="button primary" type="submit">Save title changes</button><button class="button" id="cancel-renames" type="button">Cancel</button></div>
+        </form>
         <p id="starter-note" hidden>Add the available sample logos to this archive. You can edit or remove them after import.</p>
         <button class="button" type="button" id="import" hidden>Import starter logos</button>
         <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.25"/><path d="m15.5 15.5 4 4"/></svg><input id="admin-query" type="search" placeholder="Find a published logo" aria-label="Find a published logo"></label>

@@ -136,3 +136,12 @@ dialog::backdrop { background: #211d19b8; }
 .bulk-panel p { line-height: 1.5; }
 .bulk-panel input { max-width: 640px; }
 .bulk-panel button { margin-top: 12px; }
+
+.bulk-review, .rename-form { margin-top: 14px; }
+.bulk-review { max-height: 430px; overflow-y: auto; border-top: 1px solid var(--line); padding-top: 10px; }
+.bulk-review-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.bulk-review-row img { display: block; width: 76px; height: 58px; object-fit: contain; background: var(--well); border-radius: 3px; }
+.bulk-review-row small { display: block; margin-bottom: 5px; color: var(--muted); overflow-wrap: anywhere; }
+.bulk-review-label { display: block; margin: 0 !important; font-size: .8rem !important; }
+.bulk-review-label input { min-height: 40px !important; margin-top: 4px !important; }
+.rename-form .actions { margin-top: 14px; }
